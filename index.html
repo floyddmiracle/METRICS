@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JCEMS Performance Metrics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a public quality report, calm and exact
+   IDEA the agency's quarterly QA scoreboard, like a run-review board on the station wall
+   PICTURE every measure as a row: value bar against its target tick, met in blue, missed in red
+   COLOUR Star of Life blue band, white ground, ink; red only for missed targets
+   TYPE Barlow Semi Condensed (ambulance lettering) + Inter
+   LAYOUT blue band with title, quarter picker and crew sign-in; scoreboard full width below; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1320);--ink:light-dark(#0d1b2a,#e8eef6);--mute:light-dark(#566275,#9aa8ba);--line:light-dark(#dfe5ee,#22314a);--band:light-dark(#0a4a9e,#0c2c5c);--blue:light-dark(#0a5bc4,#5ea2ff);--red:light-dark(#d1263b,#ff6b7d);--soft:light-dark(#eef3fa,#13203a);--track:light-dark(#e6ebf3,#1b2a44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Semi Condensed",Inter,sans-serif}
+.band{padding:clamp(22px,3.5vw,44px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--band);color:#fff}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 32px;align-items:end}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700;text-wrap:balance}
+.sub{margin:8px 0 0;color:#d6e4fb;font-size:15px}
+.periods{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.periods button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;cursor:pointer}
+.periods button[aria-pressed=true]{background:#fff;color:var(--band);border-color:#fff}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.signin{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);border-radius:14px;padding:16px;width:min(340px,100%)}
+.signin h2{font-size:22px;margin:0 0 4px}
+.signin p{margin:0 0 10px;font-size:14px;color:#d6e4fb}
+.signin label{display:block;font-size:14px;margin-top:8px}
+.signin input{width:100%;font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.5);background:#fff;color:#0d1b2a;margin-top:4px}
+.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:0;background:#fff;color:var(--band);cursor:pointer;margin-top:12px}
+.err{color:#ffd0d6;font-size:14px;margin-top:8px;min-height:1.2em}
+.finding{display:flex;flex-wrap:wrap;gap:12px 40px;align-items:baseline;margin-bottom:8px}
+.finding h2{font-size:clamp(26px,3.4vw,38px);line-height:1.1;margin:0;font-weight:600;letter-spacing:-.01em}
+.legend{display:flex;gap:18px;flex-wrap:wrap;color:var(--mute);font-size:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.cat{margin-top:26px}
+.cat h3{font-size:22px;margin:0 0 6px;font-weight:600;border-bottom:2px solid var(--ink);padding-bottom:4px}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 6.5em;gap:8px 18px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.row:hover{background:var(--soft)}
+.row .nm{font-weight:500;line-height:1.3}
+.row .nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.bar{position:relative;height:18px;background:var(--track);border-radius:4px}
+.bar b{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--blue)}
+.bar b.miss{background:var(--red)}
+.bar s{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink);text-decoration:none}
+.val{text-align:right;white-space:nowrap}
+.val .num{font-size:26px;font-weight:600;line-height:1}
+.val small{display:block;color:var(--mute);font-size:13px}
+.hid{color:var(--mute);font-size:14px}
+.detail{grid-column:1/-1;cursor:default;padding:6px 0 10px}
+.detail p{margin:6px 0 0;color:var(--mute);font-size:14px;max-width:80ch}
+.fig{position:relative;height:190px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.card{border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:22px;background:var(--soft)}
+.card h2{font-size:28px;margin:0}
+.tbl{overflow-x:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.good{color:var(--blue);font-weight:600}.bad{color:var(--red);font-weight:600}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tabs button{font:600 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.link{background:none;border:0;color:var(--blue);font:inherit;text-decoration:underline;cursor:pointer;padding:0;min-height:0}
+footer{color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:760px){.top{grid-template-columns:1fr}.signin{width:100%}}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 5.5em}.row .bar{grid-column:1/-1;grid-row:2}.val .num{font-size:22px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap top">
+  <div>
+    <h1 id="title">JCEMS Performance Metrics</h1>
+    <p class="sub" id="sub">Loading the latest figures…</p>
+    <div class="periods" id="periods" role="group" aria-label="Quarter"></div>
+  </div>
+  <form class="signin" id="signin" autocomplete="on">
+    <h2>Crew scorecard</h2>
+    <p>Sign in with your username and scorecard code to see your own numbers.</p>
+    <label for="u">Username<input id="u" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+    <label for="c">Scorecard code<input id="c" name="code" type="password" autocomplete="current-password" placeholder="XXXX-XXXX-XXXX" required></label>
+    <button class="btn" id="go" type="submit">Show my scorecard</button>
+    <div class="err" id="err" role="alert"></div>
+  </form>
+</div></header>
+<main class="band"><div class="wrap">
+  <div id="mine"></div>
+  <div class="finding"><h2 id="finding">&nbsp;</h2>
+    <div class="legend"><span><i style="background:var(--blue)"></i>Target met</span><span><i style="background:var(--red)"></i>Below target</span><span><i style="background:var(--ink);width:3px"></i>Target</span></div></div>
+  <div id="board"></div>
+</div></main>
+<footer class="band"><div class="wrap" id="foot">No patient information appears on this page: no names, run numbers, dates, ages or conditions. Results for fewer than 5 patients are hidden. Crew scorecards are encrypted and can only be opened with that crew member's code.</div></footer>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let D = null, P = null, open = new Set(), card = null, cardP = null;
+const fmt = (u, v) => v == null ? "—" : u === "min" ? (v < 60 ? Math.floor(v) + ":" + String(Math.round((v % 1) * 60)).padStart(2, "0") : (v / 60).toFixed(1) + " h") : u === "count" ? String(Math.round(v)) : (Math.round(v * 10) / 10) + "%";
+const met = (k, v) => k.target == null || v == null ? null : (k.direction === "lower" ? v <= k.target : v >= k.target);
+const tgtTxt = k => k.target == null ? "" : (k.direction === "lower" ? "Target ≤ " : "Target ≥ ") + fmt(k.unit, +k.target);
+function allPoints(k) {
+  const pts = [...(k.history || []), ...Object.entries(k.values).map(([key, x]) => Object.assign({ key }, x))];
+  const m = new Map(); pts.forEach(p => m.set(p.key, p)); return [...m.values()].sort((a, b) => a.key < b.key ? -1 : 1);
+}
+function cellFor(k) { return k.values[P] || (k.history || []).find(h => h.key === P) || null; }
+function rowHtml(k) {
+  const c = cellFor(k); let bar = "", val;
+  if (!c) val = `<span class="hid">No data</span>`;
+  else if (c.hidden) val = `<span class="hid">Fewer than 5</span>`;
+  else {
+    const ok = met(k, c.v);
+    if (k.unit === "%") bar = `<div class="bar" aria-hidden="true"><b class="${ok === false ? "miss" : ""}" style="width:${Math.max(0, Math.min(100, c.v))}%"></b>${k.target != null ? `<s style="left:calc(${k.target}% - 1px)"></s>` : ""}</div>`;
+    else if (k.unit === "min") { const max = Math.max(c.v, +k.target || 0) * 1.25 || 1; bar = `<div class="bar" aria-hidden="true"><b class="${ok === false ? "miss" : ""}" style="width:${100 * c.v / max}%"></b>${k.target != null ? `<s style="left:calc(${100 * k.target / max}% - 1px)"></s>` : ""}</div>`; }
+    else bar = `<div></div>`;
+    val = `<span class="num">${esc(fmt(k.unit, c.v))}</span><small>${c.den != null ? esc(c.num + " of " + c.den) : c.n != null ? esc(c.n + " runs") : ""}</small>`;
+  }
+  const det = open.has(k.id) ? `<div class="detail"><div class="fig" data-k="${esc(k.id)}"><svg role="img" aria-label="${esc(k.name)} by quarter"></svg></div><p>${esc(k.definition)}</p></div>` : "";
+  return `<div class="row" data-id="${esc(k.id)}" tabindex="0" role="button" aria-expanded="${open.has(k.id)}"><div class="nm">${esc(k.name)}<small>${esc(tgtTxt(k))}</small></div>${bar || "<div></div>"}<div class="val">${val}</div>${det}</div>`;
+}
+function render() {
+  const p = D.periods.find(x => x.key === P);
+  $("#periods").innerHTML = allPeriods().map(x => `<button type="button" data-p="${esc(x.key)}" aria-pressed="${x.key === P}">${esc(x.label)}</button>`).join("");
+  const shown = D.kpis.filter(k => cellFor(k) && !cellFor(k).hidden && k.target != null && k.unit !== "count");
+  const nMet = shown.filter(k => met(k, cellFor(k).v)).length;
+  $("#finding").textContent = shown.length ? `${p ? p.label : P.replace("-", " ")}: ${nMet} of ${shown.length} measures met their target` : `${P.replace("-", " ")}: no results to show`;
+  const cats = [...new Set(D.kpis.map(k => k.category))];
+  $("#board").innerHTML = cats.map(cat => { const ks = D.kpis.filter(k => k.category === cat && cellFor(k)); return ks.length ? `<section class="cat"><h3>${esc(cat)}</h3>${ks.map(rowHtml).join("")}</section>` : ""; }).join("");
+  document.querySelectorAll(".fig").forEach(drawTrend);
+}
+function allPeriods() {
+  const keys = new Set(D.periods.map(p => p.key)); D.kpis.forEach(k => (k.history || []).forEach(h => keys.add(h.key)));
+  return [...keys].sort().slice(-8).map(key => ({ key, label: key.replace("-", " ") }));
+}
+function drawTrend(f) {
+  const k = D.kpis.find(x => x.id === f.dataset.k), s = f.querySelector("svg"); if (!k) return;
+  const pts = allPoints(k).filter(p => !p.hidden && p.v != null).slice(-12);
+  const draw = () => {
+    const W = f.clientWidth, H = f.clientHeight, L = 44, R = 30, T = 14, B = 26;
+    if (pts.length < 2) { s.innerHTML = `<text x="${L}" y="${H / 2}">Not enough quarters to show a trend yet.</text>`; return; }
+    const vals = pts.map(p => p.v).concat(k.target != null ? [+k.target] : []);
+    let lo = k.unit === "%" ? Math.min(0, ...vals) : 0, hi = k.unit === "%" ? 100 : Math.max(...vals) * 1.15;
+    if (k.unit === "%" && Math.min(...vals) > 40) lo = Math.floor(Math.min(...vals) / 10) * 10 - 10;
+    const x = i => L + (W - L - R) * (pts.length === 1 ? .5 : i / (pts.length - 1)), y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo || 1));
+    const step = W < 520 ? Math.ceil(pts.length / 4) : 1;
+    let g = [lo, (lo + hi) / 2, hi].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${esc(fmt(k.unit, v))}</text>`).join("");
+    if (k.target != null) g += `<line x1="${L}" x2="${W - R}" y1="${y(+k.target)}" y2="${y(+k.target)}" stroke="var(--ink)" stroke-dasharray="5 4"/>`;
+    g += `<polyline fill="none" stroke="var(--blue)" stroke-width="3" points="${pts.map((p, i) => x(i) + "," + y(p.v)).join(" ")}"/>`;
+    g += pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="${p.key === P ? 6 : 4}" fill="${met(k, p.v) === false ? "var(--red)" : "var(--blue)"}"/>` + (i % step === 0 || i === pts.length - 1 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${esc(p.key.replace("-", " ").replace(/^20/, "'"))}</text>` : "")).join("");
+    s.innerHTML = g;
+  };
+  draw(); const ro = new ResizeObserver(draw); ro.observe(f);
+}
+// ---- crew scorecard: fetch the encrypted file named after the username, unlock it with the code
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function fileId(u) { const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("jcems-public-v1|" + u.trim().toLowerCase()))); return [...d.slice(0, 16)].map(b => b.toString(16).padStart(2, "0")).join(""); }
+async function unlock(u, code) {
+  const r = await fetch(`data/crew/${await fileId(u)}.json`, { cache: "no-store" }); if (!r.ok) throw 0;
+  const e = await r.json();
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(code.trim().toUpperCase()), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: b64(e.salt), iterations: e.iter }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(e.iv) }, key, b64(e.ct))));
+}
+function renderCard() {
+  if (!card) { $("#mine").innerHTML = ""; return; }
+  if (!card.periods.length) { $("#mine").innerHTML = `<div class="card"><h2>${esc(card.name)}</h2><p>No measures credited to you in these quarters yet.</p><button class="link" id="out">Sign out</button></div>`; return; }
+  const p = card.periods.find(x => x.key === cardP) || card.periods[card.periods.length - 1]; cardP = p.key;
+  const cell = (k, c) => c ? `<span class="${met(k, c.v) === false ? "bad" : met(k, c.v) ? "good" : ""}">${esc(fmt(k.unit, c.v))}</span>${c.den != null ? ` <small>(${esc(c.num + "/" + c.den)})</small>` : c.n != null ? ` <small>(${esc(c.n)})</small>` : ""}` : "—";
+  $("#mine").innerHTML = `<div class="card"><h2>${esc(card.name)}: your scorecard</h2><div class="tabs">${card.periods.map(x => `<button type="button" data-cp="${esc(x.key)}" aria-pressed="${x.key === p.key}">${esc(x.label)}</button>`).join("")}</div>
+   <div class="tbl"><table><thead><tr><th>Measure</th><th class="n">You</th><th class="n">Agency</th><th class="n">Target</th></tr></thead><tbody>${p.kpis.map(k => `<tr><td>${esc(k.name)}</td><td class="n">${cell(k, k.mine)}</td><td class="n">${cell(k, k.agency)}</td><td class="n">${esc(k.target == null ? "" : (k.direction === "lower" ? "≤ " : "≥ ") + fmt(k.unit, +k.target))}</td></tr>`).join("")}</tbody></table></div>
+   <p class="hid">Only you can see this: it was unlocked in your browser with your code. <button class="link" id="out">Sign out</button></p></div>`;
+}
+$("#signin").addEventListener("submit", async ev => {
+  ev.preventDefault(); const u = $("#u").value, c = $("#c").value; $("#err").textContent = ""; $("#go").disabled = true; $("#go").textContent = "Checking…";
+  try { card = await unlock(u, c); cardP = null; renderCard(); $("#c").value = ""; $("#mine").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  catch (e) { $("#err").textContent = "That username and code don't match. Check the code your supervisor gave you."; }
+  $("#go").disabled = false; $("#go").textContent = "Show my scorecard";
+});
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-p]"); if (b) { P = b.dataset.p; render(); return; }
+  const cp = ev.target.closest("[data-cp]"); if (cp) { cardP = cp.dataset.cp; renderCard(); return; }
+  if (ev.target.closest("#out")) { card = null; renderCard(); return; }
+  const r = ev.target.closest(".row"); if (r && !ev.target.closest(".detail")) { const id = r.dataset.id; open.has(id) ? open.delete(id) : open.add(id); render(); }
+});
+document.addEventListener("keydown", ev => { const r = ev.target.closest && ev.target.closest(".row"); if (r && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); r.click(); } });
+fetch("data/summary.json", { cache: "no-store" }).then(r => r.json()).then(d => {
+  D = d; P = d.periods.length ? d.periods[d.periods.length - 1].key : allPeriods().slice(-1)[0].key;
+  $("#title").textContent = `${d.agency} Performance Metrics`;
+  $("#sub").textContent = `Clinical and operational quality measures, 911 responses, through ${d.periods.length ? d.periods[d.periods.length-1].label : "the latest quarter"}. Select a measure to see its trend and definition.`;
+  render();
+}).catch(() => { $("#sub").textContent = "The figures couldn't be loaded. Try again in a moment."; });
+}
+</script>
+</body>
+</html>
