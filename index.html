@@ -75,6 +75,13 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tabs button{font:600 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 .tabs button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
 .link{background:none;border:0;color:var(--blue);font:inherit;text-decoration:underline;cursor:pointer;padding:0;min-height:0}
+.def{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:4px 14px;margin:10px 0 0;font-size:14px;max-width:90ch}
+.def dt{color:var(--mute);font-weight:600}.def dd{margin:0}.def ul{margin:0;padding-left:1.1em}
+.howto{margin-top:40px}.howto h2{font-size:clamp(24px,3vw,32px);margin:0 0 4px}
+.howto details{border-bottom:1px solid var(--line);padding:10px 0}.howto summary{cursor:pointer;font-weight:600;min-height:28px}
+.howto summary small{color:var(--mute);font-weight:400;margin-left:8px}
+.who{font-size:12px;color:var(--mute);display:block}
+.jump{color:#fff;text-decoration:underline;font-weight:600}
 footer{color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
 @media(max-width:760px){.top{grid-template-columns:1fr}.signin{width:100%}}
 @media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 5.5em}.row .bar{grid-column:1/-1;grid-row:2}.val .num{font-size:22px}}
@@ -102,6 +109,7 @@ footer{color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
   <div class="finding"><h2 id="finding">&nbsp;</h2>
     <div class="legend"><span><i style="background:var(--blue)"></i>Target met</span><span><i style="background:var(--red)"></i>Below target</span><span><i style="background:var(--ink);width:3px"></i>Target</span></div></div>
   <div id="board"></div>
+  <div class="howto" id="how"></div>
 </div></main>
 <footer class="band"><div class="wrap" id="foot">No patient information appears on this page: no names, run numbers, dates, ages or conditions. Results for fewer than 5 patients are hidden. Crew scorecards are encrypted and can only be opened with that crew member's code.</div></footer>
 <script>
@@ -132,7 +140,7 @@ function rowHtml(k) {
     const sub = [c.den != null ? c.num + " of " + c.den : c.n != null ? c.n + " runs" : "", qNote(c)].filter(Boolean).join(" · ");
     val = `<span class="num">${esc(fmt(k.unit, c.v))}</span><small>${esc(sub)}</small>`;
   }
-  const det = open.has(k.id) ? `<div class="detail"><div class="fig" data-k="${esc(k.id)}"><svg role="img" aria-label="${esc(k.name)} by ${isYear(P) ? "year" : "quarter"}"></svg></div><p>${esc(k.definition)}</p></div>` : "";
+  const det = open.has(k.id) ? `<div class="detail"><div class="fig" data-k="${esc(k.id)}"><svg role="img" aria-label="${esc(k.name)} by ${isYear(P) ? "year" : "quarter"}"></svg></div>${defHtml(k)}</div>` : "";
   return `<div class="row" data-id="${esc(k.id)}" tabindex="0" role="button" aria-expanded="${open.has(k.id)}"><div class="nm">${esc(k.name)}<small>${esc(tgtTxt(k))}</small></div>${bar || "<div></div>"}<div class="val">${val}</div>${det}</div>`;
 }
 function render() {
@@ -145,6 +153,19 @@ function render() {
   const cats = [...new Set(D.kpis.map(k => k.category))];
   $("#board").innerHTML = cats.map(cat => { const ks = D.kpis.filter(k => k.category === cat && cellFor(k)); return ks.length ? `<section class="cat"><h3>${esc(cat)}</h3>${ks.map(rowHtml).join("")}</section>` : ""; }).join("");
   document.querySelectorAll(".fig").forEach(drawTrend);
+  if (!$("#how").dataset.done) { $("#how").innerHTML = howHtml(); $("#how").dataset.done = 1; }
+}
+function defHtml(k, full) {
+  const d = k.def; if (!d) return `<p>${esc(k.definition)}</p>`;
+  const li = a => a && a.length ? (a.length === 1 ? esc(a[0]) : `<ul>${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`) : "";
+  const rows = [["Who's included", li(d.inc)], [d.den ? "Numerator" : "Measured", esc(d.num)], d.den ? ["Denominator", esc(d.den)] : null, ["Excluded", d.exc && d.exc.length ? li(d.exc) : "Nothing beyond the inclusion rules."],
+    ["Who gets credit", esc(d.credit)], d.note ? ["Note", esc(d.note)] : null, ["Target", d.target == null ? "No target set (tracked only)." : esc((d.lowerBetter ? "At or below " : "At or above ") + fmt(k.unit, d.target)) + (d.lowerBetter ? " · lower is better" : "")], d.src ? ["Data source", esc(d.src)] : null].filter(Boolean);
+  return `<dl class="def">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>`;
+}
+function howHtml() {
+  const cats = [...new Set(D.kpis.map(k => k.category))];
+  return `<h2>How each measure is calculated</h2><p class="hid" style="max-width:80ch">Most clinical measures count 911 emergency responses only; each one says so under Who&rsquo;s included. Impressions, procedures and medications must match the names shown exactly. <b>Team measures</b> credit everyone on the run; <b>procedure measures</b> credit only the person who performed it. Results for fewer than 5 patients are hidden.</p>` +
+    cats.map(cat => `<section class="cat"><h3>${esc(cat)}</h3>${D.kpis.filter(k => k.category === cat).map(k => `<details><summary>${esc(k.name)}<small>${k.def && /^The person|^Each attempt/.test(k.def.credit) ? "Procedure measure" : "Team measure"}</small></summary>${defHtml(k, true)}</details>`).join("")}</section>`).join("");
 }
 function allPeriods() {
   const keys = new Set(D.periods.map(p => p.key)); D.kpis.forEach(k => (k.history || []).forEach(h => keys.add(h.key)));
@@ -187,7 +208,7 @@ function renderCard() {
   const p = card.periods.find(x => x.key === cardP) || card.periods.filter(x => !isYear(x.key)).slice(-1)[0] || card.periods[card.periods.length - 1]; cardP = p.key;
   const cell = (k, c) => c ? `<span class="${met(k, c.v) === false ? "bad" : met(k, c.v) ? "good" : ""}">${esc(fmt(k.unit, c.v))}</span>${c.den != null ? ` <small>(${esc(c.num + "/" + c.den)})</small>` : c.n != null ? ` <small>(${esc(c.n)})</small>` : ""}` : "—";
   $("#mine").innerHTML = `<div class="card"><h2>${esc(card.name)}: your scorecard</h2><div class="tabs">${card.periods.map(x => `<button type="button" data-cp="${esc(x.key)}" aria-pressed="${x.key === p.key}">${esc(x.label)}</button>`).join("")}</div>
-   <div class="tbl"><table><thead><tr><th>Measure</th><th class="n">You</th><th class="n">Agency</th><th class="n">Target</th></tr></thead><tbody>${p.kpis.map(k => `<tr><td>${esc(k.name)}</td><td class="n">${cell(k, k.mine)}</td><td class="n">${cell(k, k.agency)}</td><td class="n">${esc(k.target == null ? "" : (k.direction === "lower" ? "≤ " : "≥ ") + fmt(k.unit, +k.target))}</td></tr>`).join("")}</tbody></table></div>
+   <div class="tbl"><table><thead><tr><th>Measure</th><th class="n">You</th><th class="n">Agency</th><th class="n">Target</th></tr></thead><tbody>${p.kpis.map(k => `<tr><td>${esc(k.name)}<span class="who">${k.credit === "own" ? "Procedures you performed" : "Team measure: runs you were on"}</span></td><td class="n">${cell(k, k.mine)}</td><td class="n">${cell(k, k.agency)}</td><td class="n">${esc(k.target == null ? "" : (k.direction === "lower" ? "≤ " : "≥ ") + fmt(k.unit, +k.target))}</td></tr>`).join("")}</tbody></table></div>
    <p class="hid">Only you can see this: it was unlocked in your browser with your code. <button class="link" id="out">Sign out</button></p></div>`;
 }
 $("#signin").addEventListener("submit", async ev => {
@@ -207,7 +228,7 @@ document.addEventListener("keydown", ev => { const r = ev.target.closest && ev.t
 fetch("data/summary.json", { cache: "no-store" }).then(r => r.json()).then(d => {
   D = d; P = d.periods.length ? d.periods[d.periods.length - 1].key : allPeriods().slice(-1)[0]; Y = P.slice(0, 4);
   $("#title").textContent = `${d.agency} Performance Metrics`;
-  $("#sub").textContent = `Clinical and operational quality measures, 911 responses, through ${d.periods.length ? d.periods[d.periods.length-1].label : "the latest quarter"}. Pick a year, then the full year or a quarter. Select a measure to see its trend and definition.`;
+  $("#sub").innerHTML = `Clinical and operational quality measures, 911 responses, through ${esc(d.periods.length ? d.periods[d.periods.length-1].label : "the latest quarter")}. Pick a year, then the full year or a quarter. Select a measure to see its trend and definition, or <a class="jump" href="#how">see how every measure is calculated</a>.`;
   render();
 }).catch(() => { $("#sub").textContent = "The figures couldn't be loaded. Try again in a moment."; });
 }
